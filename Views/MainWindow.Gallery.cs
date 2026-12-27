@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MediaVault.Models;
@@ -29,6 +30,17 @@ public partial class MainWindow
         FilterBar.Changed += async () => await ApplyFilterAsync();
         FilterBar.ResetAllRequested += () => FolderPanel.Reset();
         FolderPanel.SelectionChanged += async () => await ApplyFilterAsync();
+    }
+
+    private void OnGalleryPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var scroll = FindScrollViewer(Gallery);
+        if (scroll == null) return;
+
+        // Фиксированный мягкий шаг (~полряда карточек за щелчок колеса) вместо системного прыжка на 3 строки
+        var delta = -Math.Sign(e.Delta) * (RowHeight * 0.55);
+        scroll.ScrollToVerticalOffset(Math.Clamp(scroll.VerticalOffset + delta, 0, scroll.ScrollableHeight));
+        e.Handled = true;
     }
 
     private int CalculateColumns()

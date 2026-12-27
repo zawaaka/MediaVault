@@ -20,16 +20,16 @@
 
     <DataTemplate x:Key="CardItem">
         <Button Template="{StaticResource CardTemplate}" Margin="10" Focusable="False" Cursor="Hand"
-                ToolTip="{Binding FullPath}" HorizontalAlignment="Stretch">
+                ToolTip="{Binding FullPath}" HorizontalAlignment="Stretch" Height="226">
             <Grid Height="226">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="190"/>
                     <RowDefinition Height="36"/>
                 </Grid.RowDefinitions>
-                <!-- Canvas изолирует Image от этапа Measure в WPF, чтобы загрузка картинки никогда не меняла ширину колонок -->
                 <Border CornerRadius="11,11,0,0" ClipToBounds="True" x:Name="ThumbHost">
                     <c:ThumbnailImage Width="{Binding ActualWidth, ElementName=ThumbHost}"
-                                      Height="190" Stretch="UniformToFill"/>
+                                      Height="190" Stretch="UniformToFill"
+                                      RenderOptions.BitmapScalingMode="LowQuality"/>
                 </Border>
                 <Border x:Name="Badge" Visibility="Collapsed" Background="#D8000000" CornerRadius="6"
                         Padding="8,3" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">

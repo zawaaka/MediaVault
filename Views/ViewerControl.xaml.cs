@@ -10,7 +10,7 @@ using MediaVault.Models;
 
 namespace MediaVault.Views;
 
-/// <summary>Полноэкранный просмотрщик фото и видео с неинтрузивной верхней панелью (появляется только при наведении на верхний край).</summary>
+/// <summary>Полноэкранный просмотрщик фото и видео с точной перемоткой по клику и перетаскиванию.</summary>
 public partial class ViewerControl : UserControl
 {
     private static readonly SolidColorBrush NormalBackdrop = new(Color.FromArgb(0xEE, 0x09, 0x09, 0x0D));
@@ -19,7 +19,7 @@ public partial class ViewerControl : UserControl
     private static readonly SolidColorBrush IdlePill = new(Color.FromRgb(0x23, 0x23, 0x2B));
 
     private static readonly double[] Speeds = { 1.0, 1.5, 2.0, 0.5 };
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer _hudHideTimer = new() { Interval = TimeSpan.FromSeconds(1.8) };
     private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromMilliseconds(1100) };
 
@@ -27,6 +27,7 @@ public partial class ViewerControl : UserControl
     private string _currentPath = "";
     private bool _playing;
     private bool _draggingTimeline;
+    private long _ignoreSyncUntilTick;
     private bool _loop = true;
     private bool _cinemaMode;
     private int _speedIndex;
@@ -216,15 +217,26 @@ public partial class ViewerControl : UserControl
         if (Video.Visibility != Visibility.Visible || !Video.NaturalDuration.HasTimeSpan) return;
         var max = Video.NaturalDuration.TimeSpan.TotalSeconds;
         var target = Math.Clamp(Video.Position.TotalSeconds + seconds, 0, max);
-        Video.Position = TimeSpan.FromSeconds(target);
-        SyncTimeline();
+        SeekToSeconds(target);
         ShowHudBadge(seconds > 0 ? $"⏩ +{seconds:0} сек" : $"⏪ {seconds:0} сек");
+    }
+
+    private void SeekToSeconds(double seconds)
+    {
+        if (!Video.NaturalDuration.HasTimeSpan) return;
+        var total = Video.NaturalDuration.TimeSpan;
+        var clamped = Math.Clamp(seconds, 0, total.TotalSeconds);
+        _ignoreSyncUntilTick = Environment.TickCount64 + 450;
+        Timeline.Value = clamped;
+        TimeText.Text = $"{FormatTime(TimeSpan.FromSeconds(clamped))} / {FormatTime(total)}";
+        Video.Position = TimeSpan.FromSeconds(clamped);
     }
 
     private void StopVideo()
     {
         _timer.Stop();
         _playing = false;
+        _draggingTimeline = false;
         Video.Stop();
         Video.Source = null;
         Timeline.Value = 0;
@@ -261,7 +273,8 @@ public partial class ViewerControl : UserControl
 
     private void SyncTimeline()
     {
-        if (_draggingTimeline || !Video.NaturalDuration.HasTimeSpan) return;
+        if (_draggingTimeline || Environment.TickCount64 < _ignoreSyncUntilTick || !Video.NaturalDuration.HasTimeSpan)
+            return;
         var pos = Video.Position;
         var total = Video.NaturalDuration.TimeSpan;
         Timeline.Value = pos.TotalSeconds;
@@ -271,13 +284,42 @@ public partial class ViewerControl : UserControl
     private static string FormatTime(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
 
-    private void OnSeekStart(object sender, MouseButtonEventArgs e) => _draggingTimeline = true;
-
-    private void OnSeekEnd(object sender, MouseButtonEventArgs e)
+    private double GetSecondsFromMouse(MouseEventArgs e)
     {
+        var width = Timeline.ActualWidth;
+        if (width <= 1 || Timeline.Maximum <= 0) return 0;
+        var ratio = Math.Clamp(e.GetPosition(Timeline).X / width, 0.0, 1.0);
+        return ratio * Timeline.Maximum;
+    }
+
+    private void OnTimelineMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!Video.NaturalDuration.HasTimeSpan) return;
+        _draggingTimeline = true;
+        Timeline.CaptureMouse();
+        var sec = GetSecondsFromMouse(e);
+        Timeline.Value = sec;
+        TimeText.Text = $"{FormatTime(TimeSpan.FromSeconds(sec))} / {FormatTime(Video.NaturalDuration.TimeSpan)}";
+        e.Handled = true;
+    }
+
+    private void OnTimelineMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_draggingTimeline || !Video.NaturalDuration.HasTimeSpan) return;
+        var sec = GetSecondsFromMouse(e);
+        Timeline.Value = sec;
+        TimeText.Text = $"{FormatTime(TimeSpan.FromSeconds(sec))} / {FormatTime(Video.NaturalDuration.TimeSpan)}";
+        e.Handled = true;
+    }
+
+    private void OnTimelineMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_draggingTimeline) return;
         _draggingTimeline = false;
-        if (Video.NaturalDuration.HasTimeSpan)
-            Video.Position = TimeSpan.FromSeconds(Timeline.Value);
+        if (Timeline.IsMouseCaptured) Timeline.ReleaseMouseCapture();
+        var sec = GetSecondsFromMouse(e);
+        SeekToSeconds(sec);
+        e.Handled = true;
     }
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
