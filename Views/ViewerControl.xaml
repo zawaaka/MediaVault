@@ -1,0 +1,87 @@
+<UserControl x:Class="MediaVault.Views.ViewerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True" Background="#EE09090D"
+             MouseMove="OnViewerMouseMove" MouseLeave="OnViewerMouseLeave">
+    <Grid>
+        <Grid x:Name="MediaStage" Background="Transparent" ClipToBounds="True"
+              MouseLeftButtonDown="OnStageMouseDown"
+              MouseLeftButtonUp="OnStageMouseUp"
+              MouseMove="OnStageMouseMove"
+              MouseWheel="OnStageMouseWheel">
+            <Image x:Name="Photo" Margin="24" Stretch="Uniform" Visibility="Collapsed"
+                   RenderTransformOrigin="0.5,0.5"
+                   RenderOptions.BitmapScalingMode="HighQuality">
+                <Image.RenderTransform>
+                    <TransformGroup>
+                        <RotateTransform x:Name="PhotoRotate" Angle="0"/>
+                        <ScaleTransform x:Name="PhotoScale" ScaleX="1" ScaleY="1"/>
+                        <TranslateTransform x:Name="PhotoTranslate" X="0" Y="0"/>
+                    </TransformGroup>
+                </Image.RenderTransform>
+            </Image>
+            <MediaElement x:Name="Video" Margin="24" LoadedBehavior="Manual" UnloadedBehavior="Stop"
+                          MediaOpened="OnMediaOpened" MediaEnded="OnMediaEnded" Visibility="Collapsed"/>
+        </Grid>
+
+        <!-- Всплывающий индикатор статуса (громкость / зум / поворот / кинорежим / перемотка) -->
+        <Border x:Name="HudBadge" Background="#CC17171E" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                CornerRadius="10" Padding="14,7" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,96,0,0"
+                Visibility="Collapsed" IsHitTestVisible="False">
+            <TextBlock x:Name="HudBadgeText" Foreground="White" FontSize="13" FontWeight="SemiBold"/>
+        </Border>
+
+        <!-- Невидимая верхняя зона активации панели при подведении мыши -->
+        <Border x:Name="TopHotZone" Height="96" VerticalAlignment="Top" Background="Transparent"
+                MouseEnter="OnHotZoneMouseEnter"/>
+
+        <!-- Верхняя панель (появляется только при подведении мыши к верхнему краю) -->
+        <Border x:Name="TopBar" VerticalAlignment="Top" Background="#D8121218" Padding="18,10" Margin="0,34,0,0"
+                Visibility="Collapsed">
+            <DockPanel>
+                <TextBlock x:Name="Caption" Foreground="{StaticResource Text}" VerticalAlignment="Center"
+                           FontSize="13" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button x:Name="GalleryBtn" Content="⊞ В галерею (G)" Click="OnToGallery" Margin="0,0,8,0" Visibility="Collapsed"/>
+                    <Button x:Name="ZoomOutBtn" Content="− (X)" Click="OnZoomOut" Margin="0,0,4,0" ToolTip="Отдалить по центру (X)" Visibility="Collapsed"/>
+                    <Button x:Name="ZoomInBtn" Content="+ (C)" Click="OnZoomIn" Margin="0,0,8,0" ToolTip="Приблизить по центру (C)" Visibility="Collapsed"/>
+                    <Button x:Name="RotateLeftBtn" Content="↺ (Q)" Click="OnRotateLeft" Margin="0,0,4,0" ToolTip="Повернуть влево на 90° (Q)" Visibility="Collapsed"/>
+                    <Button x:Name="RotateRightBtn" Content="↻ (E)" Click="OnRotateRight" Margin="0,0,8,0" ToolTip="Повернуть вправо на 90° (E)" Visibility="Collapsed"/>
+                    <Button x:Name="CinemaBtn" Content="🎬 Кино (V)" Click="OnToggleCinema" Margin="0,0,8,0"/>
+                    <Button Content="⛶ Экран (F11)" Click="OnToggleFullscreen" Margin="0,0,10,0"/>
+                    <Button Content="★ В избранное (F)" Click="OnFav" Margin="0,0,8,0"/>
+                    <Button Content="🗑 В корзину (Del)" Click="OnTrash" Margin="0,0,10,0"/>
+                    <Button Content="Проводник (Ctrl+E)" Click="OnReveal" Margin="0,0,8,0"/>
+                    <Button Content="Плеер ОС" Click="OnExternal" Margin="0,0,10,0"/>
+                    <Button Content="✕ (Esc)" Click="OnClose"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Боковые кнопки навигации -->
+        <Button x:Name="PrevBtn" Content="‹" FontSize="26" Width="44" Height="68" Padding="0"
+                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="16,0" Opacity="0.82" Click="OnPrev"/>
+        <Button x:Name="NextBtn" Content="›" FontSize="26" Width="44" Height="68" Padding="0"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0" Opacity="0.82" Click="OnNext"/>
+
+        <!-- Нижняя панель управления видео -->
+        <Border x:Name="VideoBar" VerticalAlignment="Bottom" Background="#D8121218" Padding="18,10" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="PlayBtn" Content="⏸" Width="38" Click="OnPlayPause" DockPanel.Dock="Left"/>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Button x:Name="SpeedBtn" Content="1.0x" Width="48" Padding="4,6" Click="OnCycleSpeed" Margin="0,0,6,0" ToolTip="Скорость воспроизведения"/>
+                    <Button x:Name="LoopBtn" Content="🔁" Width="36" Padding="4,6" Click="OnToggleLoop" Margin="0,0,10,0" ToolTip="Автоповтор видео"/>
+                    <Button x:Name="MuteBtn" Content="🔊" Width="36" Padding="4,6" Click="OnToggleMute" Margin="0,0,6,0" ToolTip="Звук (M)"/>
+                    <Slider x:Name="VolumeSlider" Width="84" Minimum="0" Maximum="1" Value="0.85"
+                            VerticalAlignment="Center" ValueChanged="OnVolumeChanged"/>
+                </StackPanel>
+
+                <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"
+                           VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12"/>
+                <Slider x:Name="Timeline" VerticalAlignment="Center" Margin="14,0" IsMoveToPointEnabled="True"
+                        PreviewMouseLeftButtonDown="OnSeekStart" PreviewMouseLeftButtonUp="OnSeekEnd"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
